@@ -108,6 +108,9 @@ jobs:
           haxelib set hscript 2.4.0 --always
           haxelib list
 
+      - name: Retry downloads when the web host is busy
+        run: python3 .github/lime-retry.py
+
       - name: Stream song music instead of decoding it (phone memory)
         run: |
           F=$(find ~/haxelib/lime -path '*src/lime/media/AudioBuffer.hx' | head -1)
