@@ -103,7 +103,7 @@ class CachedFrames
 
     public function loadFrames()
     {
-        sys.thread.Thread.create(() -> {
+        var work = function() {
             toBeLoaded.set('sign','fourth/mech/Sign_Post_Mechanic');
             toBeLoaded.set('left','hellclwn/Tricky/Left');
             toBeLoaded.set('right','hellclwn/Tricky/right');
@@ -122,6 +122,7 @@ class CachedFrames
             }
             trace('loaded everythin');
             loaded = true;
-        });
+        };
+        #if html5 work(); #else sys.thread.Thread.create(work); #end
     }
 }

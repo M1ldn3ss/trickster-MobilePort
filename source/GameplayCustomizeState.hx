@@ -3,7 +3,7 @@ import flixel.FlxCamera;
 import flixel.math.FlxPoint;
 import flixel.FlxObject;
 #if windows
-import sys.thread.Thread;
+#if !html5 import sys.thread.Thread; #end
 #end
 
 import flixel.group.FlxGroup.FlxTypedGroup;
