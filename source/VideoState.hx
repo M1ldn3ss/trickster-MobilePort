@@ -62,7 +62,7 @@ class VideoState extends MusicBeatState
 
 		// "assets/videos/ronPreCutscene/ronPreCutscene.webm" -> "ronPreCutscene"
 		var name:String = leSource.substring(leSource.lastIndexOf("/") + 1, leSource.lastIndexOf("."));
-		frameFolder = "assets/videoframes/" + name + "/";
+		frameFolder = #if html5 "videoframes/" #else "assets/videoframes/" #end + name + "/"; // web: plain files, streamed
 
 		var countFile:String = leSource.replace(".webm", ".txt");
 		var counted:Null<Int> = Assets.exists(countFile) ? Std.parseInt(Assets.getText(countFile)) : null;
@@ -87,6 +87,27 @@ class VideoState extends MusicBeatState
 	{
 		// ffmpeg numbers the pictures from 1
 		var key:String = frameFolder + "f" + StringTools.lpad(Std.string(i + 1), "0", 4) + ".jpg";
+		#if html5
+		// browsers: the pictures are downloaded a little ahead of time instead of all at the start
+		webPrefetch(i);
+		var ready = webFrames.get(i);
+		if (ready == null)
+			return; // not downloaded yet: keep showing the last picture
+		for (old in webFrames.keys())
+		{
+			if (old < i - 1)
+			{
+				webFrames.get(old).dispose();
+				webFrames.remove(old);
+			}
+		}
+		frameSprite.loadGraphic(ready);
+		frameSprite.setGraphicSize(FlxG.width, FlxG.height);
+		frameSprite.updateHitbox();
+		frameSprite.screenCenter();
+		lastFrame = i;
+		return;
+		#end
 		if (!Assets.exists(key))
 		{
 			trace('VIDEO missing picture ' + key);
@@ -104,6 +125,32 @@ class VideoState extends MusicBeatState
 		frameSprite.screenCenter();
 		lastFrame = i;
 	}
+
+	#if html5
+	var webFrames:Map<Int, openfl.display.BitmapData> = new Map();
+	var webAsked:Map<Int, Bool> = new Map();
+
+	function webPrefetch(from:Int):Void
+	{
+		var to:Int = Std.int(Math.min(from + 48, videoFrames));
+		for (n in from...to)
+		{
+			if (webAsked.exists(n))
+				continue;
+			webAsked.set(n, true);
+			var url:String = frameFolder + "f" + StringTools.lpad(Std.string(n + 1), "0", 4) + ".jpg";
+			openfl.display.BitmapData.loadFromFile(url).onComplete(function(b)
+			{
+				if (b == null)
+					return;
+				if (mobileEnded || n < lastFrame)
+					b.dispose();
+				else
+					webFrames.set(n, b);
+			});
+		}
+	}
+	#end
 
 	function finishMobile():Void
 	{

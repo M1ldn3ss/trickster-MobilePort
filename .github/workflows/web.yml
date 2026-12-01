@@ -72,13 +72,15 @@ jobs:
       - name: Turn the cutscene videos into pictures
         run: |
           # browsers play the cutscenes as pictures plus their sound track (like the Android version)
+          # they are plain files next to the page (not game assets), so they download while the cutscene plays
           for v in HankFuckingShootsTricky HELLCLOWN_ENGADGED TricksterMan; do
-            mkdir -p "assets/preload/videoframes/$v"
-            ffmpeg -nostdin -loglevel error -i "assets/preload/videos/$v.webm" -vf scale=960:-2 -q:v 5 "assets/preload/videoframes/$v/f%04d.jpg"
-            echo "$v: $(ls assets/preload/videoframes/$v | wc -l) pictures"
+            mkdir -p "webframes/$v"
+            ffmpeg -nostdin -loglevel error -i "assets/preload/videos/$v.webm" -vf scale=960:-2 -q:v 5 "webframes/$v/f%04d.jpg"
+            ls "webframes/$v" | wc -l > "assets/preload/videos/$v.txt"
+            echo "$v: $(cat assets/preload/videos/$v.txt) pictures"
           done
           rm -f assets/preload/videos/*.webm   # the pictures replace them in browsers
-          du -sh assets/preload/videoframes
+          du -sh webframes
 
       - name: Setup Haxe
         uses: krdlab/setup-haxe@v1
@@ -124,6 +126,7 @@ jobs:
       - name: Make the page phone-friendly
         run: |
           OUT=export/release/html5/bin
+          cp -r webframes "$OUT/videoframes"
           sed -i 's#<head>#<head><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">#' "$OUT/index.html" || true
           du -sh "$OUT"; du -sh "$OUT"/* "$OUT"/assets/* 2>/dev/null | sort -h | tail -10
 
