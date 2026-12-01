@@ -26,6 +26,45 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Shrink giant images (phone memory; the game draws them back at full size)
+        run: |
+          pip install --quiet pillow
+          python3 - <<'PY'
+          import os
+          from PIL import Image
+          Image.MAX_IMAGE_PIXELS = None
+          listed = []; saved = 0
+          for top in ('assets',):
+              for root, _, files in os.walk(top):
+                  for f in files:
+                      if not f.lower().endswith('.png'):
+                          continue
+                      path = os.path.join(root, f)
+                      rel = path.replace(os.sep, '/')
+                      if '/android/' in rel or 'NOTE_assets' in f or 'noteSplashes' in f:
+                          continue
+                      with Image.open(path) as im:
+                          w, h = im.size
+                          is_sheet = os.path.exists(path[:-4] + '.xml') or os.path.exists(path[:-4] + '.txt')
+                          # APK: keep full quality, only fit the 4096 px phone texture limit
+                          if max(w, h) <= 4096: continue
+                          factor = -(-max(w, h) // 4096)  # smallest whole factor that fits 4096 px
+                          size = ((w + factor - 1) // factor, (h + factor - 1) // factor)
+                          small = im.convert('RGBA').convert('RGBa').resize(size, Image.BOX).convert('RGBA')
+                          r, g, b, a = small.split()
+                          small = Image.merge('RGBA', (r, g, b, a.point(lambda v: 0 if v < 6 else v)))
+                      small.save(path, optimize=True)
+                      saved += w * h * 4 - size[0] * size[1] * 4
+                      if rel.startswith('assets/preload/'):
+                          rel = 'assets/' + rel[len('assets/preload/'):]
+                      elif rel.startswith('example_mods/'):
+                          rel = 'mods/' + rel[len('example_mods/'):]
+                      listed.append('%s %d' % (rel, factor))
+          os.makedirs('assets/preload/data', exist_ok=True)
+          open('assets/preload/data/web-half-size.txt', 'w').write('\n'.join(sorted(listed)) + '\n')
+          print('::notice::Smaller images: %d, about %.1f GB less memory' % (len(listed), saved / 1e9))
+          PY
+
       - name: Install system packages
         run: sudo apt-get update -qq && (sudo apt-get install -y -qq libncurses5 || true)
 
