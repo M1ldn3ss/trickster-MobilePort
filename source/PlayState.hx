@@ -720,6 +720,9 @@ class PlayState extends MusicBeatState
 			}
 		}
 
+		#if (mobile || html5)
+		createTouchControls();
+		#end
 		super.create();
 	}
 
@@ -1433,6 +1436,53 @@ class PlayState extends MusicBeatState
 		}
 
 
+	#if (mobile || html5)
+	/** Touch controls: four invisible note lanes (lit in the note colour when touched) and a pause button. */
+	var touchHitbox:android.flixel.FlxHitbox;
+	var touchPause:FlxSprite;
+
+	function createTouchControls()
+	{
+		var cam = new FlxCamera();
+		cam.bgColor.alpha = 0;
+		FlxG.cameras.add(cam, false);
+
+		touchHitbox = new android.flixel.FlxHitbox();
+		touchHitbox.cameras = [cam];
+		touchHitbox.visible = false;
+		add(touchHitbox);
+
+		// pause: two white bars with a dark outline, top right corner (presses ENTER, Kade's pause key)
+		touchPause = new FlxSprite(FlxG.width - 105, 10);
+		touchPause.makeGraphic(95, 95, 0x00000000, true);
+		touchPause.pixels.fillRect(new openfl.geom.Rectangle(20, 14, 23, 67), 0xFF333333);
+		touchPause.pixels.fillRect(new openfl.geom.Rectangle(52, 14, 23, 67), 0xFF333333);
+		touchPause.pixels.fillRect(new openfl.geom.Rectangle(24, 18, 15, 59), 0xFFFFFFFF);
+		touchPause.pixels.fillRect(new openfl.geom.Rectangle(56, 18, 15, 59), 0xFFFFFFFF);
+		touchPause.dirty = true;
+		touchPause.scrollFactor.set();
+		touchPause.cameras = [cam];
+		touchPause.visible = false;
+		add(touchPause);
+		android.TouchKeys.register(touchPause, android.TouchKeys.KEY_ENTER);
+	}
+
+	/** Lanes only while a song is really being played (menus and dialogue need taps elsewhere). */
+	function updateTouchControls()
+	{
+		if (touchHitbox == null)
+			return;
+		var show = startedCountdown && !paused && !endingSong && !inCutscene && persistentUpdate;
+		if (touchHitbox.visible != show)
+		{
+			touchHitbox.visible = show;
+			touchPause.visible = show;
+			if (!show)
+				android.TouchKeys.releaseAll();
+		}
+	}
+	#end
+
 	function startCountdown():Void
 	{
 		inCutscene = false;
@@ -1864,6 +1914,9 @@ class PlayState extends MusicBeatState
 
 	override public function update(elapsed:Float)
 	{
+		#if (mobile || html5)
+		updateTouchControls();
+		#end
 		#if !debug
 		perfectMode = false;
 		#end

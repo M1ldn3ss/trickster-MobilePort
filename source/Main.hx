@@ -1,6 +1,8 @@
 package;
 
+#if desktop
 import webm.WebmPlayer;
+#end
 import flixel.util.FlxColor;
 import flixel.FlxG;
 import flixel.FlxGame;
@@ -74,6 +76,11 @@ class Main extends Sprite
 
 		addChild(game);
 
+		#if (mobile || html5)
+		android.TouchKeys.init(); // touches on the on-screen buttons press real keys
+		android.TouchKeyboard.init(); // swipe in from the right edge for a keyboard
+		#end
+
 
 		var ourSource:String = "assets/videos/DO NOT DELETE OR GAME WILL CRASH/dontDelete.webm";
         
@@ -111,12 +118,12 @@ class Main extends Sprite
 	var fpsCounter:FPS;
 
 	public function toggleFPS(fpsEnabled:Bool):Void {
-		fpsCounter.visible = fpsEnabled;
+		if (fpsCounter != null) fpsCounter.visible = fpsEnabled; // phones have no FPS counter
 	}
 
 	public function changeFPSColor(color:FlxColor)
 	{
-		fpsCounter.textColor = color;
+		if (fpsCounter != null) fpsCounter.textColor = color;
 	}
 
 	public function setFPSCap(cap:Float)

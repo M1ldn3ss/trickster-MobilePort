@@ -2,7 +2,7 @@
 <project>
 	<!-- _________________________ Application Settings _________________________ -->
 
-	<app title="Friday Night Funkin' Vs. Tricky (Version 2)" file="Vs. Tricky" packageName="com.kadedev.vstricky" package="com.kadedev.vstricky" main="Main" version="2" company="KadeDev" />
+	<app title="Friday Night Funkin' Vs. Tricky (Version 2)" file="Vs. Tricky" packageName="com.mildness.vstricky" package="com.mildness.vstricky" main="Main" version="2" company="KadeDev" />
 
 	<!--Switch Export with Unique ApplicationID and Icon-->
 	<set name="APP_ID" value="0x0100f6c013bbc000" />
@@ -77,6 +77,7 @@
 		THEN UHHH I USED THE NAME OF THE FONT WITH SETFORMAT() ON THE TEXT!!!
 		NOT USING A DIRECT THING TO THE ASSET!!!
 	-->
+	<assets path="assets/android" if="mobile || html5"/> <!-- touch pad pictures -->
 	<assets path="assets/fonts" embed='true'/>
 	<!-- _______________________________ Libraries ______________________________ -->
 
@@ -91,7 +92,8 @@
 	<haxelib name="flixel-ui" />
 	<haxelib name="actuate" />
 	<haxelib name="newgrounds"/>
-	<haxelib name="extension-webm"/>
+	<haxelib name="extension-webm" if="desktop"/>
+	<haxelib name="extension-androidtools" if="android"/>
 	<haxelib name="faxe" if='switch'/>
 	<haxelib name="polymod"/>
 	<!-- <haxelib name="hxcpp-debug-server" if="desktop"/> -->

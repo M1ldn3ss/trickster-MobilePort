@@ -22,6 +22,24 @@ class MusicBeatState extends FlxUIState
 	inline function get_controls():Controls
 		return PlayerSettings.player1.controls;
 
+	#if (mobile || html5)
+	/** On-screen arrows + A/B for every menu (touches press real keys, see android/TouchKeys). */
+	var touchPad:android.flixel.FlxVirtualPad;
+	var touchPadChecked:Bool = false;
+
+	function autoTouchPad()
+	{
+		if (touchPadChecked)
+			return;
+		touchPadChecked = true;
+		var name = Type.getClassName(Type.getClass(this));
+		if (Std.isOfType(this, PlayState) || Std.isOfType(this, VideoState) || Std.isOfType(this, LoadingState) || Std.isOfType(this, ChartingState) || Std.isOfType(this, AnimationDebug))
+			return; // songs use the lanes; editors need a real keyboard; videos and loading need nothing
+		touchPad = android.MobilePad.create(this, android.flixel.FlxVirtualPad.FlxDPadMode.LEFT_FULL,
+			android.flixel.FlxVirtualPad.FlxActionMode.A_B);
+	}
+	#end
+
 	override function create()
 	{
 		(cast (Lib.current.getChildAt(0), Main)).setFPSCap(FlxG.save.data.fpsCap);
@@ -47,6 +65,9 @@ class MusicBeatState extends FlxUIState
 
 	override function update(elapsed:Float)
 	{
+		#if (mobile || html5)
+		autoTouchPad();
+		#end
 		//everyStep();
 		var oldStep:Int = curStep;
 
