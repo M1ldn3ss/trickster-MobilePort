@@ -1,0 +1,139 @@
+name: Build Web (browser)
+
+on:
+  push:
+    branches: [ web ]
+  workflow_dispatch:
+
+jobs:
+  buildWeb:
+    name: Build HTML5 (optimized)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      - name: Make the missing .mp3 sounds (browsers use mp3; Safari cannot play .ogg)
+        run: |
+          made=0
+          while IFS= read -r -d '' f; do
+            mp3="${f%.ogg}.mp3"
+            if [ ! -f "$mp3" ]; then
+              ffmpeg -nostdin -loglevel error -y -i "$f" -c:a libmp3lame -q:a 4 "$mp3" && made=$((made+1))
+            fi
+          done < <(find assets -name '*.ogg' -print0)
+          echo "::notice::Made $made mp3 files"
+
+      - name: Shrink giant images (phone browser memory)
+        run: |
+          # big sheets are stored smaller; the game draws them back at full size
+          # (patched source/flixel/graphics FlxGraphic + FlxFrame, see WebImages.hx)
+          pip install --quiet pillow
+          python3 - <<'PY'
+          import os
+          from PIL import Image
+          Image.MAX_IMAGE_PIXELS = None
+          listed = []; saved = 0
+          for top in ('assets',):
+              for root, _, files in os.walk(top):
+                  for f in files:
+                      if not f.lower().endswith('.png'):
+                          continue
+                      path = os.path.join(root, f)
+                      rel = path.replace(os.sep, '/')
+                      if '/android/' in rel or 'NOTE_assets' in f or 'noteSplashes' in f:
+                          continue  # note sheets and touch pads stay full size
+                      with Image.open(path) as im:
+                          w, h = im.size
+                          is_sheet = os.path.exists(path[:-4] + '.xml') or os.path.exists(path[:-4] + '.txt')
+                          if is_sheet and max(w, h) > 4096: factor = 3
+                          elif is_sheet and max(w, h) > 2048: factor = 2
+                          elif not is_sheet and max(w, h) > 4096: factor = 2
+                          else: continue
+                          size = ((w + factor - 1) // factor, (h + factor - 1) // factor)
+                          small = im.convert('RGBA').convert('RGBa').resize(size, Image.BOX).convert('RGBA')
+                          r, g, b, a = small.split()
+                          small = Image.merge('RGBA', (r, g, b, a.point(lambda v: 0 if v < 6 else v)))
+                      small.save(path, optimize=True)
+                      saved += w * h * 4 - size[0] * size[1] * 4
+                      if rel.startswith('assets/preload/'):
+                          rel = 'assets/' + rel[len('assets/preload/'):]
+                      elif rel.startswith('example_mods/'):
+                          rel = 'mods/' + rel[len('example_mods/'):]
+                      listed.append('%s %d' % (rel, factor))
+          os.makedirs('assets/preload/data', exist_ok=True)
+          open('assets/preload/data/web-half-size.txt', 'w').write('\n'.join(sorted(listed)) + '\n')
+          print('::notice::Smaller images: %d, about %.1f GB less memory' % (len(listed), saved / 1e9))
+          PY
+
+      - name: Turn the cutscene videos into pictures
+        run: |
+          # browsers play the cutscenes as pictures plus their sound track (like the Android version)
+          for v in HankFuckingShootsTricky HELLCLOWN_ENGADGED TricksterMan; do
+            mkdir -p "assets/preload/videoframes/$v"
+            ffmpeg -nostdin -loglevel error -i "assets/preload/videos/$v.webm" -vf scale=960:-2 -q:v 5 "assets/preload/videoframes/$v/f%04d.jpg"
+            echo "$v: $(ls assets/preload/videoframes/$v | wc -l) pictures"
+          done
+          rm -f assets/preload/videos/*.webm   # the pictures replace them in browsers
+          du -sh assets/preload/videoframes
+
+      - name: Setup Haxe
+        uses: krdlab/setup-haxe@v1
+        with:
+          haxe-version: 4.2.5
+
+      - name: Install Haxe libraries
+        run: |
+          haxelib setup ~/haxelib
+          haxelib install lime 7.9.0 --quiet --always
+          haxelib install openfl 9.1.0 --quiet --always
+          haxelib install flixel 4.11.0 --quiet --always
+          haxelib install flixel-addons 2.11.0 --quiet --always
+          haxelib install flixel-ui 2.4.0 --quiet --always
+          haxelib install hscript 2.4.0 --quiet --always
+          haxelib install actuate --quiet --always
+          haxelib install newgrounds 1.3.0 --quiet --always
+          haxelib install polymod 1.3.1 --quiet --always
+          haxelib set polymod 1.3.1 --always
+          haxelib set lime 7.9.0 --always
+          haxelib set openfl 9.1.0 --always
+          haxelib set flixel 4.11.0 --always
+          haxelib set flixel-addons 2.11.0 --always
+          haxelib set flixel-ui 2.4.0 --always
+          haxelib set hscript 2.4.0 --always
+          haxelib list
+
+      - name: Stream song music instead of decoding it (phone memory)
+        run: |
+          F=$(find ~/haxelib/lime -path '*src/lime/media/AudioBuffer.hx' | head -1)
+          perl -0pi -e 's/new Howl\s*\(\s*\{\s*src:\s*\[path\],\s*preload:\s*false\s*\}\s*\)/new Howl({src: [path], preload: false, html5: (path.indexOf("\/songs\/") != -1 || path.indexOf("\/music\/") != -1)})/' "$F"
+          grep -q 'html5: (path.indexOf' "$F" && echo "::notice::Lime patched: songs and music are streamed" || { grep -n "new Howl" "$F"; echo "::error::Could not patch Lime AudioBuffer"; exit 1; }
+
+      - name: Build
+        run: |
+          haxelib run lime build html5 -release 2>&1 | tee build.log
+          code=${PIPESTATUS[0]}
+          if [ $code -ne 0 ]; then
+            echo "::error::$(grep -E ' : |Error:|error:' build.log | grep -v woff | head -15 | cut -c1-300 | tr '\n' '|')"
+          fi
+          exit $code
+
+      - name: Make the page phone-friendly
+        run: |
+          OUT=export/release/html5/bin
+          sed -i 's#<head>#<head>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">#' "$OUT/index.html" || true
+          du -sh "$OUT"; du -sh "$OUT"/* "$OUT"/assets/* 2>/dev/null | sort -h | tail -10
+
+      - name: Upload site
+        uses: actions/upload-artifact@v4
+        with:
+          name: VsTricky-Web
+          path: export/release/html5/bin
+          compression-level: 6

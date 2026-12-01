@@ -41,7 +41,7 @@ class VideoState extends MusicBeatState
 		transClass = toTrans;
 	}
 	
-	#if mobile
+	#if (mobile || html5)
 	/**
 	 * Phones have no video player. The build turns each video into pictures
 	 * (assets/videoframes/NAME/f0001.jpg, f0002.jpg ...) and this plays them in step with the sound track.
@@ -72,7 +72,7 @@ class VideoState extends MusicBeatState
 		if (FlxG.sound.music != null)
 			FlxG.sound.music.volume = 0;
 
-		var ogg:String = leSource.replace(".webm", ".ogg");
+		var ogg:String = leSource.replace(".webm", #if html5 ".mp3" #else ".ogg" #end); // browsers only have mp3
 		if (Assets.exists(ogg, MUSIC) || Assets.exists(ogg, SOUND))
 		{
 			useSound = true;
@@ -157,7 +157,7 @@ class VideoState extends MusicBeatState
 	{
 		super.create();
 
-		#if mobile
+		#if (mobile || html5)
 		// phones have no video player (GlobalVideo is never set up there): show the cutscene as pictures
 		createMobile();
 		return;
@@ -233,7 +233,7 @@ class VideoState extends MusicBeatState
 	{
 		super.update(elapsed);
 
-		#if mobile
+		#if (mobile || html5)
 		updateMobile(elapsed);
 		return;
 		#end

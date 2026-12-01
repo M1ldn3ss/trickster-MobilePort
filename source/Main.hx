@@ -81,6 +81,16 @@ class Main extends Sprite
 		android.TouchKeyboard.init(); // swipe in from the right edge for a keyboard
 		#end
 
+		#if html5
+		// web: the mouse cursor always stays visible (menus and songs hide it on PC otherwise)
+		FlxG.signals.postUpdate.add(function()
+		{
+			if (!FlxG.mouse.visible)
+				FlxG.mouse.visible = true;
+		});
+		openfl.ui.Multitouch.inputMode = openfl.ui.MultitouchInputMode.TOUCH_POINT; // several fingers at once
+		#end
+
 
 		var ourSource:String = "assets/videos/DO NOT DELETE OR GAME WILL CRASH/dontDelete.webm";
         
